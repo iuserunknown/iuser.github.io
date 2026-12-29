@@ -9,6 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -161,6 +163,56 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col lg:flex-row">
 
+  <!-- Auth Gate (Firebase Login / Sign-up) -->
+  <div id="auth-screen" class="fixed inset-0 z-[60] flex items-center justify-center p-4" style="background: radial-gradient(circle at top, #312e28 0%, #22211e 65%, #191816 100%);">
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+      <div class="text-center space-y-1.5">
+        <div class="text-3xl font-extrabold tracking-wide" style="color: var(--accent-gold);">BAC</div>
+        <p class="text-xs font-medium text-slate-500">Sciences Maths A · Maroc · Session 2027</p>
+      </div>
+
+      <!-- Mode Tabs -->
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl gap-1">
+        <button id="auth-tab-login" type="button" class="py-2 rounded-lg text-sm font-bold transition-colors bg-brand-600">Se connecter</button>
+        <button id="auth-tab-signup" type="button" class="py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Créer un compte</button>
+      </div>
+
+      <!-- Error / Info Box -->
+      <div id="auth-msg" class="hidden rounded-xl p-3 text-xs sm:text-sm border"></div>
+
+      <!-- Email / Password Form -->
+      <form id="auth-form" class="space-y-4">
+        <div class="space-y-1.5">
+          <label for="auth-email" class="block text-xs font-semibold text-slate-700">Adresse e-mail</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="exemple@email.com" class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2" />
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="auth-password" class="block text-xs font-semibold text-slate-700">Mot de passe</label>
+            <button id="auth-reset-btn" type="button" class="text-xs font-semibold hover:underline" style="color: var(--accent-gold);">Mot de passe oublié ?</button>
+          </div>
+          <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2" />
+        </div>
+        <button id="auth-submit-btn" type="submit" class="w-full bg-brand-600 hover:bg-brand-700 py-2.5 rounded-xl text-sm font-bold transition-colors shadow-sm">
+          Se connecter
+        </button>
+      </form>
+
+      <div class="flex items-center gap-3 text-xs text-slate-500">
+        <div class="flex-1 h-px bg-slate-200"></div>
+        <span>ou</span>
+        <div class="flex-1 h-px bg-slate-200"></div>
+      </div>
+
+      <button id="auth-google-btn" type="button" class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-900 transition-colors">
+        <i data-lucide="log-in" class="w-4 h-4" style="color: var(--accent-gold);"></i>
+        <span>Continuer avec Google</span>
+      </button>
+
+      <p id="auth-loading" class="hidden text-center text-xs text-slate-500">Vérification de votre session…</p>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
@@ -216,7 +268,20 @@
       </button>
     </nav>
 
-    <div class="p-4 border-t border-slate-100">
+    <div class="p-4 border-t border-slate-100 space-y-3">
+      <div id="user-panel" class="hidden bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="user-avatar" class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0" style="background-color: #3a3429; color: var(--accent-gold); border: 1px solid #534937;">B</div>
+          <div class="min-w-0 flex-1">
+            <div id="user-name" class="text-xs font-bold text-slate-900 truncate">Élève</div>
+            <div id="user-email" class="text-[11px] text-slate-500 truncate"></div>
+          </div>
+        </div>
+        <button id="logout-btn" type="button" class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Se déconnecter</span>
+        </button>
+      </div>
       <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
         <div class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
           <span>Progression globale</span>
@@ -700,7 +765,7 @@
     };
 
     // ==================== ÉTAT ET SAUVEGARDE LOCALE ====================
-    const STORAGE_KEY = 'prepa_bac_2bac_sm_state_v1';
+    let STORAGE_KEY = 'prepa_bac_2bac_sm_state_v1';
     const defaultState = {
       status: {},      // chapterId -> 'todo' | 'doing' | 'done'
       quizScores: {},  // subjectId -> { correct, total }
@@ -1309,14 +1374,188 @@
     });
 
 
+    // ==================== AUTHENTIFICATION FIREBASE ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDxzlNzjqW-k-z_WS6FIRqS-sPRMCtK8eI",
+      authDomain: "uproject-74b13.firebaseapp.com",
+      projectId: "uproject-74b13",
+      storageBucket: "uproject-74b13.firebasestorage.app",
+      messagingSenderId: "609190033567",
+      appId: "1:609190033567:web:c6eb9a3d1502df7e370aaa",
+      measurementId: "G-FWHKMFG6JB"
+    };
+
+    let fbAuth = null;
+    let authMode = 'login'; // 'login' | 'signup'
+
+    function showAuthMsg(text, isError = true) {
+      const el = document.getElementById('auth-msg');
+      el.textContent = text;
+      el.className = isError
+        ? 'rounded-xl p-3 text-xs sm:text-sm border bg-rose-50 text-rose-900 border-rose-200'
+        : 'rounded-xl p-3 text-xs sm:text-sm border bg-emerald-50 text-emerald-900 border-emerald-200';
+      el.classList.remove('hidden');
+    }
+
+    function clearAuthMsg() {
+      document.getElementById('auth-msg').classList.add('hidden');
+    }
+
+    function translateAuthError(err) {
+      const code = err && err.code ? err.code : '';
+      switch (code) {
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+          return 'Adresse e-mail ou mot de passe incorrect.';
+        case 'auth/email-already-in-use':
+          return 'Un compte existe déjà avec cette adresse e-mail.';
+        case 'auth/weak-password':
+          return 'Le mot de passe doit contenir au moins 6 caractères.';
+        case 'auth/invalid-email':
+          return 'Veuillez saisir une adresse e-mail valide.';
+        case 'auth/popup-closed-by-user':
+          return 'Fenêtre de connexion Google fermée.';
+        case 'auth/unauthorized-domain':
+          return 'Domaine non autorisé. Ajoutez votre domaine GitHub Pages dans Firebase Console → Authentication → Settings → Authorized domains.';
+        case 'auth/operation-not-allowed':
+          return 'Cette méthode de connexion n’est pas encore activée dans Firebase Console → Authentication → Sign-in method.';
+        default:
+          return err && err.message ? err.message : 'Une erreur est survenue lors de la connexion.';
+      }
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      clearAuthMsg();
+      const isLogin = mode === 'login';
+      document.getElementById('auth-tab-login').className = isLogin
+        ? 'py-2 rounded-lg text-sm font-bold transition-colors bg-brand-600'
+        : 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors';
+      document.getElementById('auth-tab-signup').className = !isLogin
+        ? 'py-2 rounded-lg text-sm font-bold transition-colors bg-brand-600'
+        : 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors';
+      document.getElementById('auth-submit-btn').textContent = isLogin ? 'Se connecter' : 'Créer un compte';
+      document.getElementById('auth-reset-btn').classList.toggle('hidden', !isLogin);
+      document.getElementById('auth-password').setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
+    }
+
+    function applySignedInUser(user) {
+      document.getElementById('auth-screen').classList.add('hidden');
+      const panel = document.getElementById('user-panel');
+      panel.classList.remove('hidden');
+      const label = user.displayName || (user.email ? user.email.split('@')[0] : 'Élève');
+      document.getElementById('user-name').textContent = label;
+      document.getElementById('user-email').textContent = user.email || '';
+      document.getElementById('user-avatar').textContent = label.charAt(0).toUpperCase();
+
+      STORAGE_KEY = 'prepa_bac_2bac_sm_user_' + user.uid;
+      state = loadState();
+      updateDashboard();
+      if (activeTab === 'programme') renderChapters();
+      if (activeTab === 'quiz') renderQuizSection();
+      updatePomoUI();
+    }
+
+    function applySignedOut() {
+      document.getElementById('user-panel').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      clearAuthMsg();
+    }
+
+    function initFirebaseAuth() {
+      if (!window.firebase || !window.firebase.auth) {
+        showAuthMsg('Impossible de charger Firebase Auth. Vérifiez votre connexion internet.');
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        document.getElementById('auth-loading').classList.remove('hidden');
+        fbAuth.onAuthStateChanged(user => {
+          document.getElementById('auth-loading').classList.add('hidden');
+          if (user) applySignedInUser(user);
+          else applySignedOut();
+        });
+      } catch (e) {
+        showAuthMsg(translateAuthError(e));
+      }
+    }
+
+    document.getElementById('auth-tab-login').addEventListener('click', () => setAuthMode('login'));
+    document.getElementById('auth-tab-signup').addEventListener('click', () => setAuthMode('signup'));
+
+    document.getElementById('auth-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!fbAuth) return;
+      clearAuthMsg();
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-password').value;
+      const btn = document.getElementById('auth-submit-btn');
+      btn.disabled = true;
+      btn.textContent = authMode === 'login' ? 'Connexion…' : 'Création…';
+      try {
+        if (authMode === 'login') {
+          await fbAuth.signInWithEmailAndPassword(email, pass);
+          showToast('Bienvenue sur BAC !');
+        } else {
+          await fbAuth.createUserWithEmailAndPassword(email, pass);
+          showToast('Compte créé avec succès !');
+        }
+        document.getElementById('auth-form').reset();
+      } catch (err) {
+        showAuthMsg(translateAuthError(err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = authMode === 'login' ? 'Se connecter' : 'Créer un compte';
+      }
+    });
+
+    document.getElementById('auth-reset-btn').addEventListener('click', async () => {
+      if (!fbAuth) return;
+      const email = document.getElementById('auth-email').value.trim();
+      if (!email) {
+        showAuthMsg('Saisissez d’abord votre adresse e-mail pour réinitialiser le mot de passe.');
+        return;
+      }
+      try {
+        await fbAuth.sendPasswordResetEmail(email);
+        showAuthMsg('Un e-mail de réinitialisation a été envoyé à ' + email + '.', false);
+      } catch (err) {
+        showAuthMsg(translateAuthError(err));
+      }
+    });
+
+    document.getElementById('auth-google-btn').addEventListener('click', async () => {
+      if (!fbAuth) return;
+      clearAuthMsg();
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await fbAuth.signInWithPopup(provider);
+        showToast('Connecté avec Google !');
+      } catch (err) {
+        showAuthMsg(translateAuthError(err));
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      if (!fbAuth) return;
+      try {
+        await fbAuth.signOut();
+        showToast('Vous êtes déconnecté.');
+      } catch (err) {
+        showToast('Erreur lors de la déconnexion.');
+      }
+    });
+
     // ==================== INITIALISATION ====================
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
       updateCountdown();
       setInterval(updateCountdown, 1000);
       updateDashboard();
-      renderWeeklyPlan();
       updatePomoUI();
+      initFirebaseAuth();
     });
   </script>
 </body>
